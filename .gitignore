@@ -1,0 +1,5 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+data/sst2_validation.csv
+data/imdb_test_sample.csv

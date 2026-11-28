@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SentimentLab – DI modelio integracija ir testavimas</title>
+<style>
+  :root { --ink:#16202e; --mute:#5d6b7e; --line:#dfe4ec; --bg:#f5f7fa; --card:#fff;
+          --accent:#2456d6; --pos:#12805c; --neg:#c2372f; --soft:#eaf0fd; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 24px; display:flex; flex-wrap:wrap; gap:8px 20px; align-items:baseline; }
+  header h1 { font-size:19px; margin:0; }
+  header span { color:var(--mute); font-size:13px; }
+  nav { display:flex; gap:4px; padding:0 24px; background:var(--card); border-bottom:1px solid var(--line); overflow-x:auto; }
+  nav button { border:0; background:none; padding:11px 14px; font:inherit; color:var(--mute); cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; }
+  nav button.on { color:var(--accent); border-color:var(--accent); font-weight:600; }
+  main { max-width:1180px; margin:0 auto; padding:22px 24px 60px; }
+  section { display:none; } section.on { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0 0 12px; }
+  .grid { display:grid; grid-template-columns:300px 1fr; gap:16px; align-items:start; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:860px) { .grid,.two { grid-template-columns:1fr; } }
+  label { display:block; font-size:13px; font-weight:600; margin:12px 0 4px; }
+  label small, .hint { font-weight:400; color:var(--mute); font-size:12px; }
+  label output { float:right; font-weight:600; color:var(--accent); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  select, input[type=number], input[type=text], textarea { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:7px; font:inherit; background:#fff; color:inherit; }
+  textarea { min-height:150px; resize:vertical; }
+  .check { display:flex; gap:8px; align-items:center; font-weight:400; }
+  button.go { margin-top:16px; width:100%; padding:10px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button.go:disabled { opacity:.55; cursor:wait; }
+  button.link { border:1px solid var(--line); background:#fff; border-radius:7px; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  .tiles { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:16px; }
+  @media (max-width:860px) { .tiles { grid-template-columns:repeat(2,1fr); } }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .tile b { display:block; font-size:24px; font-variant-numeric:tabular-nums; }
+  .tile span { font-size:12px; color:var(--mute); }
+  .tile i { font-style:normal; font-size:12px; font-variant-numeric:tabular-nums; }
+  .up { color:var(--pos); } .down { color:var(--neg); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  th:first-child, td:first-child, td.t, th.t { text-align:left; white-space:normal; }
+  th { color:var(--mute); font-weight:600; }
+  .scroll { overflow-x:auto; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-weight:600; }
+  .pill.p { background:#dff3ea; color:var(--pos); } .pill.n { background:#fbe4e2; color:var(--neg); }
+  .bar { height:8px; border-radius:4px; background:#fbe4e2; overflow:hidden; min-width:90px; }
+  .bar div { height:100%; background:var(--pos); }
+  .empty { color:var(--mute); padding:30px 0; text-align:center; }
+  .err { color:var(--neg); margin-top:10px; font-size:13px; }
+  svg { display:block; width:100%; height:auto; } svg text { font:12px system-ui,sans-serif; fill:var(--mute); }
+  .legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; margin-bottom:6px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; }
+  .about p, .about li { max-width:78ch; } .about h3 { font-size:14px; margin:18px 0 4px; }
+  pre { background:#0f1826; color:#dbe4f3; padding:14px; border-radius:8px; overflow-x:auto; font-size:12.5px; line-height:1.45; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SentimentLab</h1>
+  <span id="modelInfo">Kraunama…</span>
+</header>
+<nav id="tabs">
+  <button data-t="analyze" class="on">Atsiliepimų analizė</button>
+  <button data-t="test">Modelio testavimas</button>
+  <button data-t="sweep">Veiksnių analizė</button>
+  <button data-t="about">Metrikos ir architektūra</button>
+</nav>
+<main>
+
+<!-- ============ 1. Prototipo funkcija (II lab.) ============ -->
+<section id="analyze" class="on">
+  <div class="grid">
+    <div class="card">
+      <h2>Klientų atsiliepimai</h2>
+      <span class="hint">Po vieną atsiliepimą eilutėje (anglų k.).</span>
+      <textarea id="reviews">The delivery arrived two days early, great service!
+The package was broken and nobody answered my emails.
+Not bad at all, I was expecting much worse.
+Great, another delay. Exactly what I needed today.</textarea>
+      <label>Sprendimo slenkstis <output id="aThrOut">0.50</output></label>
+      <input type="range" id="aThr" min="0.05" max="0.95" step="0.05" value="0.5">
+      <button class="go" id="aGo">Analizuoti</button>
+      <div class="err" id="aErr"></div>
+    </div>
+    <div class="card">
+      <h2>Rezultatas</h2>
+      <div id="aOut" class="empty">Įveskite atsiliepimus ir spauskite „Analizuoti“.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. Testavimas (III lab.) ============ -->
+<section id="test">
+  <div class="grid">
+    <div class="card">
+      <h2>Testavimo parametrai</h2>
+      <label>Duomenų rinkinys</label>
+      <select id="pDataset"></select>
+      <div class="hint" id="pDatasetHint"></div>
+      <label>Imties dydis (n) <output id="pNOut"></output></label>
+      <input type="range" id="pN" min="20" max="872" step="10" value="200">
+      <label>Sprendimo slenkstis <output id="pThrOut"></output><br><small>P(teigiamas) ≥ slenkstis → POSITIVE</small></label>
+      <input type="range" id="pThr" min="0.05" max="0.95" step="0.05" value="0.5">
+      <label>Maks. žetonų (max_length) <output id="pLenOut"></output><br><small>ilgesnis tekstas nukerpamas</small></label>
+      <input type="range" id="pLen" min="8" max="512" step="8" value="128">
+      <label>Rašybos klaidų triukšmas <output id="pNoiseOut"></output><br><small>dalis sugadintų raidžių – atsparumo testas</small></label>
+      <input type="range" id="pNoise" min="0" max="0.3" step="0.01" value="0">
+      <label>Paketo dydis (batch) <output id="pBatchOut"></output></label>
+      <input type="range" id="pBatch" min="1" max="64" step="1" value="16">
+      <label class="check"><input type="checkbox" id="pQuant"> INT8 kvantavimas (mažesnis, greitesnis modelis)</label>
+      <label>Atsitiktinumo sėkla (seed)</label>
+      <input type="number" id="pSeed" value="42" min="0" max="10000">
+      <button class="go" id="tGo">Paleisti testavimą</button>
+      <div class="err" id="tErr"></div>
+    </div>
+    <div>
+      <div id="tEmpty" class="card empty">Pasirinkite parametrus ir paleiskite testavimą. Kiekvienas paleidimas įrašomas į istoriją palyginimui.</div>
+      <div id="tRes" hidden>
+        <div class="tiles" id="tiles"></div>
+        <div class="two">
+          <div class="card"><h2>5 metrikos</h2><div id="barChart"></div></div>
+          <div class="card"><h2>Klaidų matrica</h2><div id="cm"></div></div>
+        </div>
+        <div class="two">
+          <div class="card"><h2>ROC kreivė</h2><div id="roc"></div></div>
+          <div class="card"><h2>Efektyvumas</h2><div id="perf"></div>
+            <h2 style="margin-top:18px">Didžiausios klaidos</h2><div id="errors" class="scroll"></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2 style="display:flex;justify-content:space-between;align-items:center">Paleidimų istorija
+          <span><button class="link" id="csv">Eksportuoti CSV</button> <button class="link" id="clear">Išvalyti</button></span></h2>
+        <div class="scroll" id="history"><div class="empty">Dar nėra paleidimų.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. Veiksnių analizė ============ -->
+<section id="sweep">
+  <div class="grid">
+    <div class="card">
+      <h2>Kuris veiksnys keičiamas?</h2>
+      <select id="sParam">
+        <option value="threshold">Sprendimo slenkstis</option>
+        <option value="noise">Rašybos klaidų triukšmas</option>
+        <option value="max_length">Maks. žetonų (max_length)</option>
+        <option value="n">Imties dydis (n)</option>
+      </select>
+      <label>Reikšmės <small>(atskirtos kableliu, 2–12)</small></label>
+      <input type="text" id="sValues">
+      <p class="hint">Visi kiti parametrai imami iš skilties „Modelio testavimas“. Triukšmo ir max_length analizė modelį paleidžia iš naujo kiekvienai reikšmei, todėl trunka ilgiau.</p>
+      <button class="go" id="sGo">Paleisti analizę</button>
+      <div class="err" id="sErr"></div>
+    </div>
+    <div>
+      <div class="card"><h2 id="sTitle">Metrikų priklausomybė nuo parametro</h2>
+        <div id="sChart" class="empty">Paleiskite analizę, kad pamatytumėte, kaip parametras veikia metrikas.</div></div>
+      <div class="card"><h2>Reikšmių lentelė</h2><div id="sTable" class="scroll"><div class="empty">–</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. Aprašas ============ -->
+<section id="about">
+  <div class="card about">
+    <h2>Testuojamas modelis</h2>
+    <p><b>distilbert-base-uncased-finetuned-sst-2-english</b> (Hugging Face) – Transformer architektūros NLP modelis teksto klasifikavimui. Funkcija: anglų kalbos tekstui priskiria sentimentą POSITIVE arba NEGATIVE ir grąžina tikimybę. DistilBERT yra distiliuota BERT versija: apie 40 % mažesnė, apie 60 % greitesnė, išlaikanti apie 97 % BERT kalbos supratimo gebėjimų (Sanh ir kt., 2019), todėl tinka paleisti konteineryje ant CPU.</p>
+
+    <h2 style="margin-top:22px">5 vertinimo metrikos ir jų pagrindimas</h2>
+    <div class="scroll"><table>
+      <tr><th class="t">Metrika</th><th class="t">Formulė</th><th class="t">Kodėl tinka šiam modeliui</th></tr>
+      <tr><td>Accuracy</td><td class="t">(TP+TN) / visi</td><td class="t">Bendras teisingų spėjimų dalies rodiklis; SST-2 etalone (GLUE) tai oficiali metrika, todėl rezultatą galima palyginti su literatūra.</td></tr>
+      <tr><td>Precision</td><td class="t">TP / (TP+FP)</td><td class="t">Kiek „teigiamų“ spėjimų tikrai teigiami. Svarbu, kai klaidingai teigiamas rezultatas brangus (nepastebėtas nepatenkintas klientas).</td></tr>
+      <tr><td>Recall</td><td class="t">TP / (TP+FN)</td><td class="t">Kiek tikrų teigiamų modelis randa. Kartu su Precision parodo slenksčio kompromisą.</td></tr>
+      <tr><td>F1</td><td class="t">2·P·R / (P+R)</td><td class="t">Precision ir Recall harmoninis vidurkis – vienas skaičius, atsparesnis klasių disbalansui nei Accuracy.</td></tr>
+      <tr><td>ROC-AUC</td><td class="t">plotas po ROC kreive</td><td class="t">Vertina tikimybių kokybę nepriklausomai nuo slenksčio – parodo, ar modelis gerai atskiria klases, net jei slenkstis parinktas blogai.</td></tr>
+    </table></div>
+    <p class="hint">Papildomai matuojama klaidų matrica ir vėlinimas (ms vienam tekstui) – efektyvumo rodiklis, svarbus lyginant FP32 ir INT8 modelį.</p>
+
+    <h3>Šaltiniai</h3>
+    <ul>
+      <li>Sokolova, M., Lapalme, G. (2009). A systematic analysis of performance measures for classification tasks. <i>Information Processing &amp; Management</i>, 45(4).</li>
+      <li>Powers, D. M. W. (2011). Evaluation: from precision, recall and F-measure to ROC, informedness, markedness and correlation. <i>Journal of Machine Learning Technologies</i>, 2(1).</li>
+      <li>Fawcett, T. (2006). An introduction to ROC analysis. <i>Pattern Recognition Letters</i>, 27(8).</li>
+      <li>Sanh, V., Debut, L., Chaumond, J., Wolf, T. (2019). DistilBERT, a distilled version of BERT. arXiv:1910.01108.</li>
+      <li>Socher, R. ir kt. (2013). Recursive deep models for semantic compositionality over a sentiment treebank. <i>EMNLP</i> (SST duomenų rinkinys).</li>
+      <li>Pedregosa, F. ir kt. (2011). Scikit-learn: Machine learning in Python. <i>JMLR</i>, 12 (vertinimo karkasas).</li>
+    </ul>
+
+    <h2 style="margin-top:22px">Architektūra (AI in Containers)</h2>
+<pre>Naršyklė (šis puslapis: HTML + JS, SVG grafikai)
+      │  HTTP / JSON
+      ▼
+┌──────────────────── Docker konteineris ────────────────────┐
+│  FastAPI (uvicorn, :8000)                                  │
+│   ├─ /api/predict   → SentimentModel.predict_proba()       │
+│   ├─ /api/evaluate  → Evaluator: imtis → triukšmas →       │
+│   │                   modelis → sklearn.metrics            │
+│   └─ /api/sweep     → Evaluator kartojamas reikšmių sekai  │
+│  DistilBERT SST-2 (PyTorch CPU, FP32 arba INT8)            │
+│  data/*.csv – testavimo rinkiniai (įkepti į atvaizdą)      │
+└────────────────────────────────────────────────────────────┘</pre>
+    <h3>Testavimo eiga</h3>
+<pre>rinkinys (CSV) → atsitiktinė imtis (n, seed) → [triukšmas] → tokenizavimas (max_length)
+  → modelis (FP32 / INT8, batch) → P(teigiamas) → slenkstis → spėjimai
+  → sklearn.metrics: Accuracy, Precision, Recall, F1, ROC-AUC + klaidų matrica + vėlinimas
+  → lentelė, grafikai, paleidimų istorija (CSV eksportas)</pre>
+  </div>
+</section>
+</main>
+
+<script>
+/* ------------------------------------------------------------------ *
+ *  SentimentLab frontend. Jokių išorinių bibliotekų – grafikai SVG.  *
+ * ------------------------------------------------------------------ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f3 = v => v == null ? '–' : v.toFixed(3);
+const METRICS = [['accuracy','Accuracy'],['precision','Precision'],['recall','Recall'],['f1','F1'],['roc_auc','ROC-AUC']];
+const COLORS = ['#2456d6','#d9730d','#12805c','#a23b9c','#5d6b7e'];
+const PARAM_LT = {threshold:'Sprendimo slenkstis', noise:'Triukšmas', max_length:'max_length', n:'Imties dydis'};
+const SWEEP_DEFAULTS = {threshold:'0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9', noise:'0,0.02,0.05,0.1,0.15,0.2,0.3',
+                        max_length:'8,16,32,64,128,256', n:'50,100,200,400,800'};
+let history = [];     // visi testavimo paleidimai (laikomi naršyklės atmintyje)
+let datasets = [];
+
+/** POST užklausa į API; klaidos atveju išmeta suprantamą pranešimą. */
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : undefined);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Klaida: neteisingi parametrai arba serveris nepasiekiamas');
+  return data;
+}
+
+/** Apgaubia mygtuko veiksmą: išjungia mygtuką, rodo būseną ir klaidas. */
+function bind(btnId, errId, busyText, fn) {
+  const btn = $(btnId), label = btn.textContent;
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = busyText; $(errId).textContent = '';
+    try { await fn(); } catch (e) { $(errId).textContent = e.message; }
+    btn.disabled = false; btn.textContent = label;
+  };
+}
+
+/* ---------------------------- skirtukai ---------------------------- */
+$('tabs').onclick = e => {
+  const t = e.target.dataset.t; if (!t) return;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === e.target));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t));
+};
+
+/* ----------------------- parametrų valdikliai ---------------------- */
+const sliders = [['pN',0],['pThr',2],['pLen',0],['pNoise',2],['pBatch',0],['aThr',2]];
+sliders.forEach(([id, dec]) => {
+  const upd = () => $(id+'Out').textContent = id === 'pNoise' ? Math.round($(id).value*100)+' %' : (+$(id).value).toFixed(dec);
+  $(id).oninput = upd; upd();
+});
+function datasetChanged() {
+  const d = datasets.find(x => x.id === $('pDataset').value); if (!d) return;
+  $('pDatasetHint').textContent = d.description + ' · ' + d.size + ' įrašų';
+  $('pN').max = d.size; $('pN').step = d.size <= 100 ? 5 : 10;
+  if (+$('pN').value > d.size) $('pN').value = d.size;
+  $('pN').oninput();
+}
+$('pDataset').onchange = datasetChanged;
+const params = () => ({dataset:$('pDataset').value, n:+$('pN').value, seed:+$('pSeed').value || 0, threshold:+$('pThr').value,
+  max_length:+$('pLen').value, noise:+$('pNoise').value, quantized:$('pQuant').checked, batch_size:+$('pBatch').value});
+
+/* ------------------------------ SVG grafikai ----------------------- */
+/** Stulpelinė 5 metrikų diagrama (0–1 skalė). */
+function barChart(r) {
+  const W=420,H=230,L=34,B=28,T=14,pw=(W-L-8)/5, y=v=>T+(H-T-B)*(1-v);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="5 metrikų stulpelinė diagrama">`;
+  [0,.25,.5,.75,1].forEach(g => s += `<line x1="${L}" x2="${W-8}" y1="${y(g)}" y2="${y(g)}" stroke="#e6eaf0"/><text x="${L-6}" y="${y(g)+4}" text-anchor="end">${g}</text>`);
+  METRICS.forEach(([k,name],i) => { const v=r[k]; if (v==null) return; const x=L+i*pw+pw*.2;
+    s += `<rect x="${x}" y="${y(v)}" width="${pw*.6}" height="${y(0)-y(v)}" rx="3" fill="#2456d6"><title>${name}: ${f3(v)}</title></rect>
+          <text x="${x+pw*.3}" y="${y(v)-5}" text-anchor="middle" style="fill:#16202e;font-weight:600">${f3(v)}</text>
+          <text x="${x+pw*.3}" y="${H-9}" text-anchor="middle">${name}</text>`; });
+  return s + '</svg>';
+}
+/** Klaidų matrica 2×2; langelio sodrumas proporcingas kiekiui. */
+function confusion(c) {
+  const max = Math.max(c.tn,c.fp,c.fn,c.tp,1);
+  const cell = (v,label,ok) => { const a=.12+.75*v/max, dark=a>.5;
+    return `<td style="text-align:center;white-space:normal;padding:16px 6px;background:rgba(${ok?'18,128,92':'194,55,47'},${a});color:${dark?'#fff':'#16202e'};border:3px solid #fff;border-radius:8px">
+      <b style="font-size:22px">${v}</b><br><span style="font-size:12px">${label}</span></td>`; };
+  return `<table style="table-layout:fixed"><tr><th></th><th style="text-align:center">Spėta NEGATIVE</th><th style="text-align:center">Spėta POSITIVE</th></tr>
+    <tr><th class="t">Tikra NEGATIVE</th>${cell(c.tn,'TN<br>teisingai neigiami',1)}${cell(c.fp,'FP<br>klaidingai teigiami',0)}</tr>
+    <tr><th class="t">Tikra POSITIVE</th>${cell(c.fn,'FN<br>klaidingai neigiami',0)}${cell(c.tp,'TP<br>teisingai teigiami',1)}</tr></table>`;
+}
+/** ROC kreivė su atsitiktinio spėjimo įstrižaine. */
+function rocChart(r) {
+  if (!r.roc) return '<div class="empty">ROC neapibrėžta – imtyje tik viena klasė.</div>';
+  const W=420,H=260,L=40,B=34,T=10,R=10, x=v=>L+(W-L-R)*v, y=v=>T+(H-T-B)*(1-v);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="ROC kreivė">`;
+  [0,.5,1].forEach(g => s += `<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" stroke="#e6eaf0"/><text x="${L-6}" y="${y(g)+4}" text-anchor="end">${g}</text><text x="${x(g)}" y="${H-18}" text-anchor="middle">${g}</text>`);
+  s += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="#aab3c0" stroke-dasharray="4 4"/>
+        <polyline fill="none" stroke="#2456d6" stroke-width="2.5" points="${r.roc.map(p=>x(p[0])+','+y(p[1])).join(' ')}"/>
+        <text x="${x(.5)}" y="${H-3}" text-anchor="middle">Klaidingai teigiamų dalis (FPR)</text>
+        <text transform="rotate(-90)" x="${-y(.5)}" y="11" text-anchor="middle">Teisingai teigiamų dalis (TPR)</text>
+        <text x="${x(.97)}" y="${y(.08)}" text-anchor="end" style="fill:#16202e;font-weight:600">AUC = ${f3(r.roc_auc)}</text>`;
+  return s + '</svg>';
+}
+/** Linijinė diagrama veiksnių analizei: 5 metrikos pagal parametro reikšmę. */
+function lineChart(rows) {
+  const W=760,H=320,L=40,B=30,T=10,R=14, n=rows.length;
+  const vals = rows.flatMap(r => METRICS.map(([k]) => r[k]).filter(v => v!=null));
+  const lo = Math.max(0, Math.floor((Math.min(...vals)-.03)*10)/10), hi = 1;
+  const x=i=>L+(W-L-R)*(n>1?i/(n-1):.5), y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Metrikų priklausomybė nuo parametro">`;
+  for (let i=0;i<=4;i++){ const g=lo+(hi-lo)*i/4; s += `<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" stroke="#e6eaf0"/><text x="${L-6}" y="${y(g)+4}" text-anchor="end">${g.toFixed(2)}</text>`; }
+  rows.forEach((r,i) => s += `<text x="${x(i)}" y="${H-10}" text-anchor="middle">${r.value}</text>`);
+  METRICS.forEach(([k,name],m) => { const pts = rows.map((r,i)=>r[k]==null?null:[x(i),y(r[k]),r]).filter(Boolean);
+    s += `<polyline fill="none" stroke="${COLORS[m]}" stroke-width="2" points="${pts.map(p=>p[0]+','+p[1]).join(' ')}"/>`;
+    pts.forEach(p => s += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${COLORS[m]}"><title>${name} = ${f3(p[2][k])} (reikšmė ${p[2].value})</title></circle>`); });
+  return `<div class="legend">${METRICS.map(([,n],i)=>`<span><i style="background:${COLORS[i]}"></i>${n}</span>`).join('')}</div>` + s + '</svg>';
+}
+
+/* ----------------------- 1. Atsiliepimų analizė -------------------- */
+bind('aGo','aErr','Analizuojama…', async () => {
+  const texts = $('reviews').value.split('\n').map(t=>t.trim()).filter(Boolean);
+  if (!texts.length) throw new Error('Įveskite bent vieną atsiliepimą.');
+  const r = await api('/api/predict', {texts, threshold:+$('aThr').value});
+  const pos = Math.round(r.positive_share*100);
+  $('aOut').className = '';
+  $('aOut').innerHTML = `<p><b>${pos} %</b> teigiamų · <b>${100-pos} %</b> neigiamų · ${r.items.length} atsiliepimų · ${r.latency_ms.toFixed(1)} ms vienam</p>
+    <div class="scroll"><table><tr><th class="t">Atsiliepimas</th><th>Sentimentas</th><th>P(teigiamas)</th><th></th></tr>
+    ${r.items.map(i=>`<tr><td class="t">${esc(i.text)}</td><td><span class="pill ${i.label==='POSITIVE'?'p':'n'}">${i.label==='POSITIVE'?'Teigiamas':'Neigiamas'}</span></td>
+      <td>${i.proba.toFixed(3)}</td><td><div class="bar"><div style="width:${i.proba*100}%"></div></div></td></tr>`).join('')}</table></div>`;
+});
+
+/* -------------------------- 2. Testavimas -------------------------- */
+function renderRun(r) {
+  const prev = history[history.length-2];
+  $('tiles').innerHTML = METRICS.map(([k,name]) => {
+    let d = '';
+    if (prev && prev[k]!=null && r[k]!=null) { const diff=r[k]-prev[k];
+      d = Math.abs(diff)<.0005 ? '<i>± 0</i>' : `<i class="${diff>0?'up':'down'}">${diff>0?'▲ +':'▼ −'}${Math.abs(diff).toFixed(3)}</i>`; }
+    return `<div class="tile"><span>${name}</span><b>${f3(r[k])}</b>${d || '<i>&nbsp;</i>'}</div>`; }).join('');
+  $('barChart').innerHTML = barChart(r);
+  $('cm').innerHTML = confusion(r.confusion);
+  $('roc').innerHTML = rocChart(r);
+  $('perf').innerHTML = `<table><tr><td>Vidutinis vėlinimas</td><td><b>${r.latency_ms.toFixed(1)} ms</b> / tekstui</td></tr>
+    <tr><td>Pralaidumas</td><td><b>${r.throughput ? r.throughput.toFixed(1) : '–'}</b> tekstų / s</td></tr>
+    <tr><td>Imtis</td><td>${r.n} įrašų</td></tr><tr><td>Modelio variantas</td><td>${r.params.quantized?'INT8 (kvantuotas)':'FP32'}</td></tr></table>`;
+  $('errors').innerHTML = r.errors && r.errors.length
+    ? `<table><tr><th class="t">Tekstas</th><th>Tikra</th><th>P(teig.)</th></tr>${r.errors.map(e=>`<tr><td class="t">${esc(e.text)}</td>
+        <td><span class="pill ${e.label?'p':'n'}">${e.label?'POS':'NEG'}</span></td><td>${e.proba.toFixed(3)}</td></tr>`).join('')}</table>`
+    : '<div class="empty">Klaidų nėra.</div>';
+  $('tEmpty').hidden = true; $('tRes').hidden = false;
+}
+function renderHistory() {
+  if (!history.length) { $('history').innerHTML = '<div class="empty">Dar nėra paleidimų.</div>'; return; }
+  $('history').innerHTML = `<table><tr><th>#</th><th>Rinkinys</th><th>n</th><th>Slenkstis</th><th>max_len</th><th>Triukšmas</th><th>Modelis</th>
+    ${METRICS.map(m=>`<th>${m[1]}</th>`).join('')}<th>ms/tekstui</th></tr>
+    ${history.map((r,i)=>`<tr><td>${i+1}</td><td>${r.params.dataset}</td><td>${r.n}</td><td>${r.params.threshold.toFixed(2)}</td><td>${r.params.max_length}</td>
+      <td>${Math.round(r.params.noise*100)} %</td><td>${r.params.quantized?'INT8':'FP32'}</td>${METRICS.map(([k])=>`<td>${f3(r[k])}</td>`).join('')}<td>${r.latency_ms.toFixed(1)}</td></tr>`).join('')}</table>`;
+}
+bind('tGo','tErr','Testuojama… (gali užtrukti)', async () => {
+  const r = await api('/api/evaluate', params());
+  history.push(r); renderRun(r); renderHistory();
+});
+$('clear').onclick = () => { history = []; renderHistory(); };
+$('csv').onclick = () => {
+  if (!history.length) return;
+  const head = ['nr','dataset','n','seed','threshold','max_length','noise','quantized','batch_size',...METRICS.map(m=>m[0]),'tn','fp','fn','tp','latency_ms'];
+  const lines = history.map((r,i)=>[i+1,r.params.dataset,r.n,r.params.seed,r.params.threshold,r.params.max_length,r.params.noise,r.params.quantized,r.params.batch_size,
+    ...METRICS.map(([k])=>r[k]==null?'':r[k].toFixed(4)),r.confusion.tn,r.confusion.fp,r.confusion.fn,r.confusion.tp,r.latency_ms.toFixed(2)].join(','));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([[head.join(','),...lines].join('\n')], {type:'text/csv'}));
+  a.download = 'testavimo_rezultatai.csv'; a.click();
+};
+
+/* ------------------------ 3. Veiksnių analizė ---------------------- */
+$('sParam').onchange = () => $('sValues').value = SWEEP_DEFAULTS[$('sParam').value];
+$('sParam').onchange();
+bind('sGo','sErr','Analizuojama… (gali užtrukti)', async () => {
+  const param = $('sParam').value;
+  const values = $('sValues').value.split(',').map(v=>parseFloat(v)).filter(v=>!isNaN(v));
+  if (values.length < 2 || values.length > 12) throw new Error('Įveskite nuo 2 iki 12 reikšmių.');
+  const r = await api('/api/sweep', {param, values, base: params()});
+  $('sTitle').textContent = `Metrikų priklausomybė: ${PARAM_LT[param]} (${params().dataset}, n = ${params().n})`;
+  $('sChart').className = ''; $('sChart').innerHTML = lineChart(r.rows);
+  $('sTable').innerHTML = `<table><tr><th>${PARAM_LT[param]}</th>${METRICS.map(m=>`<th>${m[1]}</th>`).join('')}<th>ms/tekstui</th></tr>
+    ${r.rows.map(x=>`<tr><td>${x.value}</td>${METRICS.map(([k])=>`<td>${f3(x[k])}</td>`).join('')}<td>${x.latency_ms.toFixed(1)}</td></tr>`).join('')}</table>`;
+});
+
+/* ------------------------------ startas ---------------------------- */
+api('/api/info').then(info => {
+  const m = info.model;
+  $('modelInfo').textContent = `${m.model_id} · ${m.type} · ${(m.parameters/1e6).toFixed(1)} mln. parametrų · ${m.device} · lokalus konteineris`;
+  datasets = info.datasets;
+  $('pDataset').innerHTML = datasets.map(d=>`<option value="${d.id}">${d.id}</option>`).join('');
+  datasetChanged();
+}).catch(() => $('modelInfo').textContent = 'Serveris nepasiekiamas');
+</script>
+</body>
+</html>
