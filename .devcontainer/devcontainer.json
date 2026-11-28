@@ -1,9 +1,8 @@
 {
   "name": "SentimentLab",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
-  "features": {
-    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
-  },
+  // Numatytasis Codespaces atvaizdas – Docker ir docker compose jau įdiegti,
+  // todėl kuriant codespace nieko papildomai diegti nereikia.
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
   "forwardPorts": [8000],
   "portsAttributes": {
     "8000": { "label": "SentimentLab", "onAutoForward": "openBrowser" }
